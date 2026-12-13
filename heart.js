@@ -7,6 +7,8 @@ const backgroundRect = document.getElementById('background-rect');
 // Haptics (Vibration API)
 // Note: many browsers require a user gesture before vibration works.
 let hapticsEnabled = false;
+let drawingCompleted = false;
+let completionHapticPending = false;
 
 function safeVibrate(pattern) {
     if (!hapticsEnabled) return false;
@@ -21,8 +23,13 @@ function safeVibrate(pattern) {
 function enableHapticsOnce() {
     if (hapticsEnabled) return;
     hapticsEnabled = true;
-    // Tiny acknowledgement vibration
-    safeVibrate(10);
+
+    // If the animation already finished before the first user gesture,
+    // fire the completion haptic now (best-effort).
+    if (completionHapticPending || drawingCompleted) {
+        safeVibrate(40);
+        completionHapticPending = false;
+    }
 }
 
 function triggerVisualHaptic() {
@@ -129,8 +136,14 @@ function drawHeart() {
     }
     // Animation complete - do not restart
     else {
-        // Brief haptic feedback when the drawing is completed
-        safeVibrate(25);
+        drawingCompleted = true;
+
+        // Brief haptic feedback when the drawing is completed.
+        // If haptics aren't enabled yet (no user gesture), queue it.
+        const vibrated = safeVibrate(40);
+        if (!vibrated) {
+            completionHapticPending = true;
+        }
         triggerVisualHaptic();
     }
 }
@@ -146,6 +159,9 @@ function restartAnimation() {
     currentPoint = 0;
     pathData = '';
     pathElement.setAttribute('d', '');
+
+    drawingCompleted = false;
+    completionHapticPending = false;
 
     // Reset any visual haptic state
     svg.classList.remove('haptic-shake');
